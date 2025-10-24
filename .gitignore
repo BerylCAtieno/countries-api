@@ -1,0 +1,161 @@
+# General
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp
+
+# Editor/IDE
+.vscode/
+.idea/
+*.iml
+
+# Go
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Build output
+/bin/
+/out/
+/pkg/
+*.test
+coverage.out
+*.coverprofile
+
+# Build/cache created by go
+go-build-*
+GOCACHE/
+# Module files (keep go.mod/go.sum if you want reproducible builds; uncomment to ignore)
+/vendor/
+
+# Dependency directories
+Godeps/
+
+# Test results
+_test/
+
+# Common secret/env files
+.env
+.env.local
+.env.*.local
+.secrets
+.secret
+
+# MySQL / SQL artifacts
+# SQL dumps
+*.sql
+*.sql.gz
+*.sql.bz2
+*.sql.zip
+*.sql.tar
+*.dump
+dumps/
+dump/
+
+# MySQL runtime/data files
+mysql-data/
+mysql-files/
+*.pid
+*.sock
+*.socket
+mysql-bin.*
+*.err
+ibdata1
+ib_logfile*
+*.frm
+*.myd
+*.myi
+
+# Backups and exported DBs
+*.sql.gz
+*.backup
+*.bak
+
+# Optional: ignore local DB config files
+my.cnf
+.cnf
+```// filepath: /home/berylatieno/workspace/hng/stage-2/.gitignore
+# General
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp
+
+# Editor/IDE
+.vscode/
+.idea/
+*.iml
+
+# Go
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Build output
+/bin/
+/out/
+/pkg/
+*.test
+coverage.out
+*.coverprofile
+
+# Build/cache created by go
+go-build-*
+GOCACHE/
+# Module files (keep go.mod/go.sum if you want reproducible builds; uncomment to ignore)
+/vendor/
+
+# Dependency directories
+Godeps/
+
+# Test results
+_test/
+
+# Common secret/env files
+.env
+.env.local
+.env.*.local
+.secrets
+.secret
+
+# MySQL / SQL artifacts
+# SQL dumps
+*.sql
+*.sql.gz
+*.sql.bz2
+*.sql.zip
+*.sql.tar
+*.dump
+dumps/
+dump/
+
+# MySQL runtime/data files
+mysql-data/
+mysql-files/
+*.pid
+*.sock
+*.socket
+mysql-bin.*
+*.err
+ibdata1
+ib_logfile*
+*.frm
+*.myd
+*.myi
+
+# Backups and exported DBs
+*.sql.gz
+*.backup
+*.bak
+
+# Optional: ignore local DB config files
+my.cnf
+.cnf
