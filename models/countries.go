@@ -6,12 +6,12 @@ type Currency struct {
 	Symbol string `json:"symbol"`
 }
 
-type Countries struct {
-	Name        string   `json:"name"`
-	Capital     string   `json:"capital"`
-	Region      string   `json:"region"`
-	Population  int      `json:"population"` // TODO: confirm data type
-	Currencies  Currency `json:"currencies"`
-	Flag        string   `json:"flag"`
-	Independent bool     `json:"independent"`
+type Country struct {
+	Name        string     `json:"name"`
+	Capital     string     `json:"capital"`
+	Region      string     `json:"region"`
+	Population  int        `json:"population"`
+	Currencies  []Currency `json:"currencies"`
+	Flag        string     `json:"flag"`
+	Independent bool       `json:"independent"`
 }
