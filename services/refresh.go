@@ -32,6 +32,7 @@ func RefreshCountries(db *gorm.DB) error {
 	}
 
 	now := time.Now().UTC()
+	formattedTime := now.Format(time.RFC3339)
 
 	// Loop through each country and upsert
 	for _, ac := range apiCountries {
@@ -85,7 +86,7 @@ func RefreshCountries(db *gorm.DB) error {
 		totalCountries = 0
 	}
 
-	if err := utils.GenerateSummaryImage(db, totalCountries, now); err != nil {
+	if err := utils.GenerateSummaryImage(db, totalCountries, formattedTime); err != nil {
 		fmt.Printf("Warning: Could not generate summary image: %v\n", err)
 	}
 

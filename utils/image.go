@@ -5,7 +5,6 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/BerylCAtieno/countries/models"
 	"github.com/fogleman/gg"
@@ -21,7 +20,7 @@ const (
 )
 
 // GenerateSummaryImage queries the DB, creates a summary image, and saves it to disk.
-func GenerateSummaryImage(db *gorm.DB, totalCountries int64, lastRefreshedAt time.Time) error {
+func GenerateSummaryImage(db *gorm.DB, totalCountries int64, lastRefreshedAt string) error {
 	// Fetch Top 5 Countries by Estimated GDP
 	var topCountries []models.Country
 
@@ -63,7 +62,7 @@ func GenerateSummaryImage(db *gorm.DB, totalCountries int64, lastRefreshedAt tim
 	y += 30
 
 	// Draw Last Refreshed At
-	dc.DrawString(fmt.Sprintf("Last Refreshed: %s (UTC)", lastRefreshedAt.Format(time.RFC822)), 20, y)
+	dc.DrawString(fmt.Sprintf("Last Refreshed: %s", lastRefreshedAt), 20, y)
 	y += 50
 
 	// Draw Top 5 List Title
