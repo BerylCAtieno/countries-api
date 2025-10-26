@@ -14,6 +14,4 @@ type Country struct {
 	EstimatedGDP    *float64  `json:"estimated_gdp,omitempty"`
 	FlagURL         *string   `gorm:"type:text" json:"flag_url,omitempty"`
 	LastRefreshedAt time.Time `gorm:"not null" json:"last_refreshed_at"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
 }

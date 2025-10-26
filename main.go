@@ -5,59 +5,63 @@ import (
 	"log"
 	"os"
 
+	"github.com/BerylCAtieno/countries/handlers"
 	"github.com/BerylCAtieno/countries/models"
-	"github.com/BerylCAtieno/countries/services"
+	"github.com/BerylCAtieno/countries/routes"
+	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
 
-// NOTE: You must have a .env file or environment variable set for DB_DSN
-func main() {
-	// Load environment variables (assuming you use a .env file)
+// db is the global GORM instance
+var db *gorm.DB
+
+func initDB() {
+	// Load environment variables
 	if err := godotenv.Load(); err != nil {
-		// Log but don't fail if .env isn't strictly required (e.g., if ENV vars are set directly)
 		log.Println("No .env file found. Proceeding with system environment variables.")
 	}
 
-	// 1. Get the Database DSN from environment variables
 	dsn := os.Getenv("DB_DSN")
 	if dsn == "" {
-		log.Fatal("FATAL: DB_DSN environment variable is not set. Cannot connect to MySQL.")
+		log.Fatal("FATAL: DB_DSN environment variable is not set.")
 	}
 
-	// IMPORTANT: It's best practice to use a separate test database DSN here
-	// If your main DSN is always set to the production/dev database, modify this
-	// to use a dedicated TEST_DB_DSN. For this example, we use DB_DSN.
-	fmt.Printf("Attempting to connect to database: [%s]...\n", dsn)
-
-	// 2. Initialize GORM connection
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	// Initialize GORM connection
+	var err error
+	db, err = gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("FATAL: Failed to connect to MySQL: %v", err)
 	}
 
-	// 3. Run Migrations
+	// Run Migrations
 	fmt.Println("Running database migrations...")
-	err = db.AutoMigrate(&models.Country{})
-	if err != nil {
+	if err := db.AutoMigrate(&models.Country{}); err != nil {
 		log.Fatalf("FATAL: Failed to run AutoMigrate: %v", err)
 	}
 	fmt.Println("Database setup complete.")
+}
 
-	// 4. Execute the Service Function
-	fmt.Println("Starting service refresh and image generation...")
-	if err := services.RefreshCountries(db); err != nil {
-		log.Fatalf("FATAL: RefreshCountries failed: %v", err)
+func main() {
+	initDB()
+
+	// Get PORT from environment variable or default to 8080
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
 	}
 
-	// 5. Success and Verification Steps
-	fmt.Println("\n==============================================")
-	fmt.Println("✅ Refresh and Image Generation Test Successful!")
-	fmt.Println("==============================================")
-	fmt.Println("Next steps for manual verification:")
-	fmt.Println("1. Check your database to ensure country records were updated.")
-	fmt.Println("2. Check the disk for the generated image:")
-	fmt.Printf("   -> Look for: %s\n", "cache/summary.png")
-	fmt.Println("3. Open the image file to visually verify the count, GDP list, and timestamp.")
+	r := gin.Default()
+
+	// Initialize handlers with the DB connection
+	h := handlers.NewHandler(db)
+
+	// Setup routes with versioning
+	routes.SetupRoutes(r, h)
+
+	fmt.Printf("🌍 API Server running on :%s\n", port)
+	if err := r.Run(":" + port); err != nil {
+		log.Fatalf("Server failed to run: %v", err)
+	}
 }

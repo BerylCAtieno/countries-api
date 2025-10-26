@@ -1,166 +1,159 @@
 package handlers
 
-// import (
-// 	"encoding/json"
-// 	"log"
-// 	"net/http"
-// 	"os"
-// 	"strings"
-// 	"time"
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"time"
 
-// 	"github.com/BerylCAtieno/countries/models"
-// 	"github.com/BerylCAtieno/countries/services"
-// 	"github.com/BerylCAtieno/countries/utils"
-// 	"gorm.io/gorm"
-// )
+	"github.com/BerylCAtieno/countries/models"
+	"github.com/BerylCAtieno/countries/services"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
 
-// type APIHandler struct {
-// 	db *gorm.DB
-// }
+// The Handler struct holds the database connection
+type Handler struct {
+	DB *gorm.DB
+}
 
-// func NewAPIHandler(db *gorm.DB) *APIHandler {
-// 	return &APIHandler{db: db}
-// }
+// NewHandler creates a new handler instance
+func NewHandler(db *gorm.DB) *Handler {
+	return &Handler{DB: db}
+}
 
-// func (h *APIHandler) RefreshCountries(w http.ResponseWriter, r *http.Request) {
-// 	if r.Method != http.MethodPost {
-// 		http.Error(w, `{"error":"Method not allowed"}`, http.StatusMethodNotAllowed)
-// 		return
-// 	}
+// --- Helper Functions ---
 
-// 	// Refresh countries data
-// 	err := services.RefreshCountries(h.db)
-// 	if err != nil {
-// 		http.Error(w, `{"error":"External data source unavailable","details":"`+err.Error()+`"}`, http.StatusServiceUnavailable)
-// 		return
-// 	}
+// ErrorResponse struct for consistent JSON error replies
+type ErrorResponse struct {
+	Error   string      `json:"error"`
+	Details interface{} `json:"details,omitempty"`
+}
 
-// 	// Get total count for image generation
-// 	var totalCount int64
-// 	h.db.Model(&models.Country{}).Count(&totalCount)
+func sendError(c *gin.Context, status int, err string, details interface{}) {
+	c.JSON(status, ErrorResponse{Error: err, Details: details})
+}
 
-// 	// Generate summary image
-// 	if err := utils.GenerateSummaryImage(h.db, totalCount, time.Now().UTC()); err != nil {
-// 		// Log the error but don't fail the request
-// 		log.Printf("Failed to generate summary image: %v", err)
-// 	}
+// --- API Endpoints ---
 
-// 	w.WriteHeader(http.StatusOK)
-// 	json.NewEncoder(w).Encode(map[string]string{"message": "Countries data refreshed successfully"})
-// }
+// RefreshCountries handles POST /countries/refresh
+func (h *Handler) RefreshCountries(c *gin.Context) {
+	// Call the service to refresh countries. Handle external API errors specifically.
+	if err := services.RefreshCountries(h.DB); err != nil {
+		if serviceErr, ok := err.(*services.ExternalAPIError); ok {
+			sendError(c, http.StatusServiceUnavailable, "External data source unavailable", fmt.Sprintf("Could not fetch data from %s", serviceErr.Source))
+			return
+		}
 
-// func (h *APIHandler) GetCountries(w http.ResponseWriter, r *http.Request) {
-// 	if r.Method != http.MethodGet {
-// 		http.Error(w, `{"error":"Method not allowed"}`, http.StatusMethodNotAllowed)
-// 		return
-// 	}
+		sendError(c, http.StatusInternalServerError, "Internal server error", "Failed to complete country refresh process.")
+		return
+	}
 
-// 	query := h.db.Model(&models.Country{})
+	c.JSON(http.StatusOK, gin.H{"message": "Country data refreshed successfully"})
+}
 
-// 	// Apply filters
-// 	if region := r.URL.Query().Get("region"); region != "" {
-// 		query = query.Where("region = ?", region)
-// 	}
-// 	if currency := r.URL.Query().Get("currency"); currency != "" {
-// 		query = query.Where("currency_code = ?", currency)
-// 	}
+// GetCountries handles GET /countries (with filters and sorting)
+func (h *Handler) GetCountries(c *gin.Context) {
+	// Read query parameters
+	region := c.Query("region")
+	currency := c.Query("currency")
+	sort := c.Query("sort")
 
-// 	// Apply sorting
-// 	if sort := r.URL.Query().Get("sort"); sort == "gdp_desc" {
-// 		query = query.Order("estimated_gdp DESC")
-// 	}
+	query := h.DB.Model(&models.Country{})
 
-// 	var countries []models.Country
-// 	if err := query.Find(&countries).Error; err != nil {
-// 		http.Error(w, `{"error":"Internal server error"}`, http.StatusInternalServerError)
-// 		return
-// 	}
+	if region != "" {
+		query = query.Where("region = ?", region)
+	}
+	if currency != "" {
+		query = query.Where("currency_code = ?", currency)
+	}
 
-// 	w.Header().Set("Content-Type", "application/json")
-// 	json.NewEncoder(w).Encode(countries)
-// }
+	if sort == "gdp_desc" {
+		query = query.Order("estimated_gdp DESC")
+	} else if sort == "gdp_asc" {
+		query = query.Order("estimated_gdp ASC")
+	}
 
-// func (h *APIHandler) GetCountryByName(w http.ResponseWriter, r *http.Request) {
-// 	if r.Method != http.MethodGet {
-// 		http.Error(w, `{"error":"Method not allowed"}`, http.StatusMethodNotAllowed)
-// 		return
-// 	}
+	var countries []models.Country
+	if err := query.Find(&countries).Error; err != nil {
+		sendError(c, http.StatusInternalServerError, "Internal server error", "Failed to retrieve countries.")
+		return
+	}
 
-// 	name := strings.TrimPrefix(r.URL.Path, "/countries/")
-// 	var country models.Country
+	c.JSON(http.StatusOK, countries)
+}
 
-// 	if err := h.db.Where("LOWER(name) = LOWER(?)", name).First(&country).Error; err != nil {
-// 		if err == gorm.ErrRecordNotFound {
-// 			http.Error(w, `{"error":"Country not found"}`, http.StatusNotFound)
-// 			return
-// 		}
-// 		http.Error(w, `{"error":"Internal server error"}`, http.StatusInternalServerError)
-// 		return
-// 	}
+// GetCountryByName handles GET /countries/:name
+func (h *Handler) GetCountryByName(c *gin.Context) {
+	name := c.Param("name")
+	var country models.Country
 
-// 	w.Header().Set("Content-Type", "application/json")
-// 	json.NewEncoder(w).Encode(country)
-// }
+	// Match by name_lower (case-insensitive search requirement)
+	if err := h.DB.Where("name_lower = ?", name).First(&country).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			sendError(c, http.StatusNotFound, "Country not found", nil)
+			return
+		}
+		sendError(c, http.StatusInternalServerError, "Internal server error", nil)
+		return
+	}
 
-// func (h *APIHandler) DeleteCountry(w http.ResponseWriter, r *http.Request) {
-// 	if r.Method != http.MethodDelete {
-// 		http.Error(w, `{"error":"Method not allowed"}`, http.StatusMethodNotAllowed)
-// 		return
-// 	}
+	c.JSON(http.StatusOK, country)
+}
 
-// 	name := strings.TrimPrefix(r.URL.Path, "/countries/")
-// 	result := h.db.Where("LOWER(name) = LOWER(?)", name).Delete(&models.Country{})
+// DeleteCountry handles DELETE /countries/:name
+func (h *Handler) DeleteCountry(c *gin.Context) {
+	name := c.Param("name")
 
-// 	if result.Error != nil {
-// 		http.Error(w, `{"error":"Internal server error"}`, http.StatusInternalServerError)
-// 		return
-// 	}
+	// Perform deletion by name_lower
+	result := h.DB.Where("name_lower = ?", name).Delete(&models.Country{})
 
-// 	if result.RowsAffected == 0 {
-// 		http.Error(w, `{"error":"Country not found"}`, http.StatusNotFound)
-// 		return
-// 	}
+	if result.Error != nil {
+		sendError(c, http.StatusInternalServerError, "Internal server error", "Failed to delete country.")
+		return
+	}
 
-// 	w.WriteHeader(http.StatusOK)
-// 	json.NewEncoder(w).Encode(map[string]string{"message": "Country deleted successfully"})
-// }
+	if result.RowsAffected == 0 {
+		sendError(c, http.StatusNotFound, "Country not found", nil)
+		return
+	}
 
-// func (h *APIHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
-// 	if r.Method != http.MethodGet {
-// 		http.Error(w, `{"error":"Method not allowed"}`, http.StatusMethodNotAllowed)
-// 		return
-// 	}
+	c.JSON(http.StatusOK, gin.H{"message": fmt.Sprintf("Country '%s' deleted successfully", name)})
+}
 
-// 	var totalCountries int64
-// 	var lastRefreshed models.Country
+// GetStatus handles GET /status
+func (h *Handler) GetStatus(c *gin.Context) {
+	// 1. Get total count
+	var totalCountries int64
+	h.DB.Model(&models.Country{}).Count(&totalCountries)
 
-// 	h.db.Model(&models.Country{}).Count(&totalCountries)
-// 	h.db.Order("last_refreshed_at DESC").Select("last_refreshed_at").First(&lastRefreshed)
+	// 2. Get the last refresh timestamp from the most recently updated record
+	var country models.Country
+	h.DB.Order("last_refreshed_at DESC").Limit(1).Select("last_refreshed_at").Find(&country)
 
-// 	status := struct {
-// 		TotalCountries  int64     `json:"total_countries"`
-// 		LastRefreshedAt time.Time `json:"last_refreshed_at"`
-// 	}{
-// 		TotalCountries:  totalCountries,
-// 		LastRefreshedAt: lastRefreshed.LastRefreshedAt,
-// 	}
+	// Handle case where DB is empty
+	lastRefreshedAt := country.LastRefreshedAt.Format(time.RFC3339)
+	if totalCountries == 0 {
+		lastRefreshedAt = "N/A"
+	}
 
-// 	w.Header().Set("Content-Type", "application/json")
-// 	json.NewEncoder(w).Encode(status)
-// }
+	c.JSON(http.StatusOK, gin.H{
+		"total_countries":   totalCountries,
+		"last_refreshed_at": lastRefreshedAt,
+	})
+}
 
-// func (h *APIHandler) GetImage(w http.ResponseWriter, r *http.Request) {
-// 	if r.Method != http.MethodGet {
-// 		http.Error(w, `{"error":"Method not allowed"}`, http.StatusMethodNotAllowed)
-// 		return
-// 	}
+// GetSummaryImage handles GET /countries/image
+func (h *Handler) GetSummaryImage(c *gin.Context) {
+	// Define the image path
+	imagePath := "./cache/summary.png"
 
-// 	// Check if image exists
-// 	if _, err := os.Stat(utils.ImagePath); os.IsNotExist(err) {
-// 		http.Error(w, `{"error":"Summary image not found"}`, http.StatusNotFound)
-// 		return
-// 	}
+	// Check if the file exists
+	if _, err := os.Stat(imagePath); os.IsNotExist(err) {
+		sendError(c, http.StatusNotFound, "Summary image not found", nil)
+		return
+	}
 
-// 	// Serve the image
-// 	http.ServeFile(w, r, utils.ImagePath)
-// }
+	// Serve the file
+	c.File(imagePath)
+}
