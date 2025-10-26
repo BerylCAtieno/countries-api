@@ -6,7 +6,7 @@ type Currency struct {
 	Symbol string `json:"symbol"`
 }
 
-type Country struct {
+type CountryResponsePayload struct {
 	Name        string     `json:"name"`
 	Capital     string     `json:"capital"`
 	Region      string     `json:"region"`

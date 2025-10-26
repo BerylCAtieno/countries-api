@@ -19,7 +19,7 @@ type apiCountryResponse struct {
 	Independent bool              `json:"independent"`
 }
 
-func FetchCountries() ([]models.Country, error) {
+func FetchCountries() ([]models.CountryResponsePayload, error) {
 	url := "https://restcountries.com/v2/all?fields=name,capital,region,population,flag,currencies"
 
 	client := &http.Client{Timeout: 10 * time.Second}
@@ -41,11 +41,11 @@ func FetchCountries() ([]models.Country, error) {
 		return nil, fmt.Errorf("error decoding JSON: %w", err)
 	}
 
-	var countries []models.Country
+	var countries []models.CountryResponsePayload
 
 	for _, c := range apiData {
 
-		countries = append(countries, models.Country{
+		countries = append(countries, models.CountryResponsePayload{
 			Name:        c.Name,
 			Capital:     c.Capital,
 			Region:      c.Region,
